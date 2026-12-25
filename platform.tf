@@ -166,6 +166,7 @@ module "platform_network_policy" {
     module.registry_cache,
     module.searxng,
     module.platform_storage,
+    module.vaultwarden,
     module.vin_moe,
     module.vinnel_cloud,
   ]

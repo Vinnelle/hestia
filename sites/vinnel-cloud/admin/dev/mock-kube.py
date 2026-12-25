@@ -24,6 +24,7 @@ WORKLOADS = {
     "dns": [("adguard-0", 20, 90)],
     "registry": [("registry-cache", 10, 60)],
     "searxng": [("searxng", 15, 180)],
+    "vaultwarden": [("vaultwarden-0", 2, 30)],
     "vin-moe": [("vin-moe-site-1", 2, 12), ("vin-moe-site-2", 2, 12)],
     "vinnel-cloud": [("vinnel-cloud-site", 3, 20), ("vinnel-cloud-admin", 8, 40), ("vinnel-cloud-auth", 1, 10), ("shell", 2, 20)],
     "platform": [("ingress-nginx-controller", 30, 160), ("metrics-server", 6, 30), ("vpa-recommender", 4, 30)],

@@ -97,7 +97,8 @@ flowchart TD
 │   ├── miniflux/            # Minimalist RSS reader
 │   ├── nextcloud/           # File sync & collaboration suite
 │   ├── searxng/             # Privacy-respecting metasearch engine
-│   └── seaweedfs/           # Local S3-compatible object storage
+│   ├── seaweedfs/           # Local S3-compatible object storage
+│   └── vaultwarden/         # Bitwarden-compatible password manager
 ├── bots.tf                  # Local AI bot services
 ├── bots/gemma/              # Gemma AI assistant integrated with SearXNG
 ├── identity.tf              # SSO & authentication infrastructure

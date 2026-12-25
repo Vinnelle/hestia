@@ -13,6 +13,7 @@ locals {
     "registry",
     "searxng",
     "storage",
+    "vaultwarden",
     "vin-moe",
     "vinnel-cloud",
   ])

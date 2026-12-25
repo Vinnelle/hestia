@@ -208,3 +208,17 @@ module "shell" {
   ingress_class_name              = module.platform_core.ingress_class_name
   admin_frame_service_annotations = local.admin_framed_service_annotations["shell"]
 }
+
+# Vaultwarden
+
+module "vaultwarden" {
+  source = "./apps/vaultwarden"
+
+  depends_on = [module.platform_core, module.platform_vpa]
+
+  zone_id                           = module.platform_core.zone_id_vinnel_cloud
+  relay_ip                          = module.platform_relay.ipv4
+  cluster_issuer                    = local.vinnel_cloud_cluster_issuer
+  ingress_class_name                = module.platform_core.ingress_class_name
+  authelia_forward_auth_annotations = local.authelia_forward_auth_annotations
+}
