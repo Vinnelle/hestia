@@ -147,7 +147,7 @@ resource "kubernetes_cron_job_v1" "pod_reaper" {
             service_account_name = kubernetes_service_account_v1.pod_reaper.metadata[0].name
             container {
               name    = "reaper"
-              image   = "docker.io/alpine/kubectl:1.37.2@sha256:1a7fc3308a8eee1c8bd177930fc521088c6dc64ad8b68c88319151fd87d79deb"
+              image   = "docker.io/alpine/kubectl:1.37.4@sha256:136244cac5bf940974aaf48ff41e9a97337d1c48414609a0bdabad914f483fba"
               command = ["sh", "-c", file("${path.module}/reap-pods.sh")]
 
               resources {
