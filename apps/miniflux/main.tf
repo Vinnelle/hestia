@@ -237,7 +237,7 @@ resource "kubernetes_deployment_v1" "miniflux" {
 
         container {
           name  = "miniflux"
-          image = "miniflux/miniflux:2.3.5"
+          image = "miniflux/miniflux:2.3.7"
 
           port {
             name           = "http"
