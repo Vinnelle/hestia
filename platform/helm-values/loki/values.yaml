@@ -1,6 +1,10 @@
 deploymentMode: SingleBinary
 
 loki:
+  image:
+    registry: docker.io
+    repository: grafana/loki
+    tag: 3.6.24
   auth_enabled: false
   commonConfig:
     replication_factor: 1

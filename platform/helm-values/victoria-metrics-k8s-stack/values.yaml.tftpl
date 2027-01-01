@@ -310,6 +310,14 @@ kube-state-metrics:
       memory: 256Mi
 
 victoria-metrics-operator:
+  crds:
+    upgrade:
+      enabled: true
+      forceConflicts: true
+      busybox:
+        image:
+          repository: docker.io/library/busybox
+          tag: 1.38.0
   resources:
     requests:
       memory: 128Mi
