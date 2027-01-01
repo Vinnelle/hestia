@@ -20,3 +20,10 @@ moved {
   from = module.party
   to   = module.gemma
 }
+
+removed {
+  from = module.gitlab.gitlab_group_dependency_proxy.vinnel_cloud
+  lifecycle {
+    destroy = false
+  }
+}

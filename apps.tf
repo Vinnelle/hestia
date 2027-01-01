@@ -76,8 +76,6 @@ module "gitlab" {
   resend_api_key           = var.resend_api_key
   gitlab_mirror_github_pat = var.gitlab_mirror_github_pat
   gitlab_tfc_api_token     = var.gitlab_tfc_api_token
-  docker_hub_username      = var.docker_hub_username
-  docker_hub_access_token  = var.docker_hub_access_token
   ci_kubeconfig            = module.platform_ci.ci_kubeconfig
   seaweedfs_s3_access_key  = module.seaweedfs.s3_access_key
   seaweedfs_s3_secret_key  = module.seaweedfs.s3_secret_key

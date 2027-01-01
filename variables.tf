@@ -164,7 +164,7 @@ variable "gitlab_ci_age_key" {
 }
 
 variable "docker_hub_username" {
-  description = "Docker Hub account used solely to authenticate gitlab_group_dependency_proxy.vinnel_cloud's upstream pull-through connection -- never exposed to CI, never stored as a GitLab/GitHub secret. Anonymous proxy pulls share the node's egress IP with every other anonymous Docker Hub client on this host and hit the same per-IP rate limit as a direct anonymous pull would; an authenticated free account gets its own per-account limit instead. Mint/reuse a free Docker Hub account and set it in secrets.sops.json."
+  description = "Docker Hub account used solely to authenticate the registry cache's upstream pull-through connection -- never exposed to CI, never stored as a GitLab/GitHub secret. Anonymous proxy pulls share the node's egress IP with every other anonymous Docker Hub client on this host and hit the same per-IP rate limit as a direct anonymous pull would; an authenticated free account gets its own per-account limit instead. Mint/reuse a free Docker Hub account and set it in secrets.sops.json."
   type        = string
   sensitive   = true
 }

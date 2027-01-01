@@ -715,13 +715,6 @@ locals {
   })
 }
 
-resource "gitlab_group_dependency_proxy" "vinnel_cloud" {
-  group    = gitlab_group.vinnel_cloud.id
-  enabled  = true
-  identity = var.docker_hub_username
-  secret   = var.docker_hub_access_token
-}
-
 resource "gitlab_user_runner" "gaia" {
   runner_type = "instance_type"
   description = "gaia in-cluster Kubernetes executor (apps-gitlab.tf)"

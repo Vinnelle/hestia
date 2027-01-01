@@ -51,17 +51,6 @@ variable "sops_age_key" {
   sensitive   = true
 }
 
-variable "docker_hub_username" {
-  description = "Docker Hub username backing the group dependency proxy"
-  type        = string
-}
-
-variable "docker_hub_access_token" {
-  description = "Docker Hub access token backing the group dependency proxy"
-  type        = string
-  sensitive   = true
-}
-
 variable "seaweedfs_s3_access_key" {
   description = "SeaweedFS S3 access key the container registry stores images with"
   type        = string

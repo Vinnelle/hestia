@@ -118,7 +118,7 @@ resource "kubernetes_deployment_v1" "registry_cache" {
       spec {
         container {
           name  = "registry"
-          image = "registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c"
+          image = "registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586"
 
           port {
             name           = "registry"
