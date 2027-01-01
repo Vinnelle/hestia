@@ -41,6 +41,7 @@ const (
 	iconMesh     = `<circle cx="12" cy="5" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><path d="M10.4 6.4L6.6 15.2"/><path d="M13.6 6.4l3.8 8.8"/><path d="M7 17h10"/>`
 	iconLayers   = `<path d="M12 3L3 7.5l9 4.5 9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/>`
 	iconCloud    = `<path d="M7 19a4 4 0 01-.4-8A5.5 5.5 0 0117.5 10a4 4 0 01.5 9z"/>`
+	iconLock     = `<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>`
 )
 
 var groupIcons = map[string]template.HTML{
@@ -57,6 +58,7 @@ var Services = []Service{
 	{"proxy", "Netbird", "netbird.vinnel.cloud", "Network", true, iconMesh, ""},
 	{"seaweed", "SeaweedFS", "seaweed.vinnel.cloud", "Storage", true, iconLayers, ""},
 	{"cloud", "Nextcloud", "cloud.vinnel.cloud", "Storage", true, iconCloud, ""},
+	{"vaultwarden", "Vaultwarden", "vaultwarden.vinnel.cloud", "Storage", true, iconLock, ""},
 	{"shell", "Shell", "shell.vinnel.cloud", "Platform", true, iconTerminal, ""},
 }
 

@@ -89,6 +89,11 @@ resource "kubernetes_stateful_set_v1" "vaultwarden" {
             value = "true"
           }
 
+          env {
+            name  = "ALLOWED_IFRAME_ANCESTORS"
+            value = "https://admin.vinnel.cloud"
+          }
+
           resources {
             requests = {
               cpu    = "10m"
