@@ -39,15 +39,22 @@ resource "helm_release" "dcgm_exporter" {
   name       = "dcgm-exporter"
   repository = "https://nvidia.github.io/dcgm-exporter/helm-charts"
   chart      = "dcgm-exporter"
-  version    = "4.8.4"
+  version    = "4.10.0"
   namespace  = var.namespace
   wait       = false
 
   values = [
     yamlencode({
       runtimeClassName = kubernetes_runtime_class_v1.nvidia.metadata[0].name
-      arguments        = ["-f", "/etc/dcgm-exporter/counters.csv"]
       serviceMonitor   = { enabled = false }
+      config = {
+        metrics = [{
+          name       = "default"
+          file       = "/etc/dcgm-exporter/counters.csv"
+          every      = "30s"
+          enrichment = { kubernetes = false }
+        }]
+      }
       service = {
         annotations = {
           "prometheus.io/scrape" = "true"
@@ -65,7 +72,7 @@ resource "helm_release" "dcgm_exporter" {
       }
       extraEnv = [
         { name = "NVIDIA_VISIBLE_DEVICES", value = "all" },
-        { name = "DCGM_EXPORTER_KUBERNETES", value = "false" },
+        { name = "NVIDIA_MIG_MONITOR_DEVICES", value = "" },
       ]
       extraConfigMapVolumes = [
         { name = "counters", configMap = { name = kubernetes_config_map_v1.dcgm_counters.metadata[0].name } },
