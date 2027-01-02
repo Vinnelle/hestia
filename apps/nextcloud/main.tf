@@ -141,7 +141,7 @@ resource "kubernetes_deployment_v1" "nextcloud" {
 
         container {
           name  = "nextcloud"
-          image = "nextcloud:35-apache@sha256:d88929dc8386420b8963f86cabb667fdaf733eef9dcf8fc98e226801a32c023c"
+          image = "nextcloud:35-apache@sha256:8c1f902eaa3790823facb734357a6697d606ef483a19a9db2b4999635085cfe1"
 
           port {
             name           = "http"

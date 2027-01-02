@@ -31,7 +31,6 @@ const (
 	maxSenders     = 512
 	maxListed      = 40
 	maxAddressed   = 8
-	maxAsking      = 16
 	replyChars     = 600
 	replyTokens    = 200
 	whyChars       = 160
@@ -39,13 +38,10 @@ const (
 	directTokens   = 256
 	burst          = 4
 	refill         = 15 * time.Second
-	greetEvery     = 30 * time.Minute
 	staleAfter     = 3 * time.Minute
 	spacing        = 2 * time.Second
 	peersWait      = 5 * time.Second
 	settle         = 2 * time.Second
-	joinGrace      = 15 * time.Second
-	crossWindow    = 20 * time.Second
 	maxHold        = 20 * time.Second
 	moreWait       = 8 * time.Second
 	guessLines     = 8
@@ -70,9 +66,8 @@ type Bot struct {
 	Prompt  string
 	LLM     Asker
 	Judge   Asker
-	Send    func(line string) error
+	Send    func(peer, text string) error
 	Peers   func() error
-	Verify  func(name string) error
 	Tools   *tools.Toolbox
 	History *History
 	Owner   string
@@ -86,17 +81,14 @@ type Bot struct {
 	keys      map[string]string
 	aliases   map[string]string
 	counted   int
-	asking    []string
-	checking  *check
+	nickKeys  map[string]string
 	started   time.Time
 	room      conversation
 	direct    map[string]*conversation
 	queue     []*conversation
 	senders   map[string]*bucket
-	greeted   map[string]time.Time
-	welcomed  map[string]time.Time
+	met       map[string]bool
 	online    map[string]int
-	roster    map[string]int
 	waiting   *conversation
 	waitUntil time.Time
 	listed    bool
@@ -104,11 +96,6 @@ type Bot struct {
 	readyAt   time.Time
 	failures  int
 	drew      time.Time
-}
-
-type check struct {
-	name string
-	key  string
 }
 
 type guess struct {
@@ -129,17 +116,17 @@ type bucket struct {
 }
 
 type result struct {
-	conv   *conversation
-	after  uint64
-	to     []string
-	joined map[string]bool
-	reply  string
-	err    error
-	took   time.Duration
-	use    llm.Usage
-	used   []string
-	art    []string
-	drawn  tools.Call
+	conv  *conversation
+	after uint64
+	to    []string
+	fresh map[string]string
+	reply string
+	err   error
+	took  time.Duration
+	use   llm.Usage
+	used  []string
+	art   []string
+	drawn tools.Call
 }
 
 type roomReply struct {
@@ -199,6 +186,9 @@ func (b *Bot) restore() {
 	if k.Aliases != nil {
 		b.aliases, b.counted = k.Aliases, k.Counted
 	}
+	if k.Met != nil {
+		b.met = k.Met
+	}
 	for _, t := range k.Turns {
 		if t.Role != "user" && t.Role != "assistant" {
 			continue
@@ -220,7 +210,7 @@ func (b *Bot) keep() {
 		return
 	}
 	b.pin(&b.room)
-	k := &kept{Saved: b.now(), Aliases: b.aliases, Counted: b.counted}
+	k := &kept{Saved: b.now(), Aliases: b.aliases, Counted: b.counted, Met: b.met}
 	for _, t := range b.room.turns {
 		k.Turns = append(k.Turns, keptTurn{Role: t.role, Text: t.text, Nick: t.nick, From: t.from, Key: t.key,
 			Target: t.target, About: t.about, Mention: t.mention, Join: t.join, Vibe: t.vibe})
@@ -236,7 +226,7 @@ func (b *Bot) rejoined() {
 	b.started = b.now()
 	clear(b.online)
 	clear(b.keys)
-	b.roster, b.asking, b.checking = nil, nil, nil
+	clear(b.nickKeys)
 }
 
 func (b *Bot) Handle(ev room.Event) {
@@ -245,24 +235,15 @@ func (b *Bot) Handle(ev room.Event) {
 		b.rejoined()
 		return
 	}
-	if b.roster != nil && ev.Kind != room.PeersEntry {
-		b.listedNow()
-	}
-	if b.checking != nil && ev.Kind != room.Fingerprint && ev.Kind != room.BadSignature && ev.Kind != room.VerifyEnd {
-		b.checking = nil
-	}
 	now := b.now()
 	switch ev.Kind {
 	case room.Message:
 		b.heard(&b.room, ev, now)
 	case room.Direct:
 		ev.Mention = false
-		b.heard(b.dm(ev.Sender), ev, now)
+		b.heard(b.dm(ev.ID, ev.Sender), ev, now)
 	case room.Join:
 		b.online[ev.Nick]++
-		delete(b.keys, ev.Sender)
-		delete(b.keys, ev.Nick)
-		b.identify(ev.Sender)
 		if b.online[ev.Nick] > 1 {
 			b.logf("%s joined on another connection (%d online)", ev.Sender, ev.Online)
 			return
@@ -271,25 +252,12 @@ func (b *Bot) Handle(ev room.Event) {
 			b.logf("%s is here (%d online)", ev.Sender, ev.Online)
 			return
 		}
-		greet := b.greets(ev.Nick, now)
-		b.room.add(turn{role: "user", nick: ev.Nick, from: ev.Sender, join: true, trigger: greet}, 0)
-		if !greet {
-			b.logf("%s joined (%d online); greeted recently, so not again", ev.Sender, ev.Online)
-			return
-		}
-		if !b.room.pending {
-			b.room.heard = now
-			b.mark(&b.room, now.Add(joinGrace), now)
-		}
-		b.logf("%s joined (%d online); greeting %s", ev.Sender, ev.Online, b.dueIn(&b.room, now))
+		b.room.add(turn{role: "user", nick: ev.Nick, from: ev.ID, join: true}, 0)
+		b.logf("%s joined (%d online)", ev.Sender, ev.Online)
 	case room.Leave:
-		if ev.Nick == "" {
-			b.logf("%d online", ev.Online)
-		} else {
-			b.logf("%s left (%d online)", ev.Sender, ev.Online)
-		}
-		delete(b.keys, ev.Sender)
-		delete(b.keys, ev.Nick)
+		b.logf("%s left (%d online)", ev.Sender, ev.Online)
+		delete(b.keys, ev.ID)
+		delete(b.nickKeys, ev.Nick)
 		if n := b.online[ev.Nick]; n > 1 {
 			b.online[ev.Nick] = n - 1
 		} else if n == 1 {
@@ -299,49 +267,9 @@ func (b *Bot) Handle(ev room.Event) {
 			for nick := range b.online {
 				b.gone(nick)
 			}
-			clear(b.keys)
 		}
-	case room.PeersHead:
-		if b.waiting != nil && !b.listed {
-			b.roster = map[string]int{}
-		}
-	case room.PeersEntry:
-		if b.roster != nil {
-			b.roster[ev.Nick]++
-		}
-	case room.PeersNone:
-		if b.waiting != nil && !b.listed {
-			b.roster = map[string]int{}
-			b.listedNow()
-		}
-	case room.VerifyCode:
-		for i, name := range b.asking {
-			if strings.EqualFold(bare(name), ev.Nick) {
-				b.asking = b.asking[i+1:]
-				b.checking = &check{name: ev.Sender, key: noKey}
-				break
-			}
-		}
-	case room.Fingerprint, room.BadSignature:
-		if c := b.checking; c != nil && c.name == ev.Sender {
-			c.key = b.alias(ev.Text, ev.Kind == room.Fingerprint)
-		} else {
-			b.checking = nil
-		}
-	case room.VerifyEnd:
-		if c := b.checking; c != nil {
-			if len(b.keys) >= maxSenders {
-				b.keys = map[string]string{}
-			}
-			b.keys[c.name] = c.key
-			b.checking = nil
-			b.logf("signing key of %s: %s", c.name, c.key)
-		}
-	case room.VerifyMiss:
-		if len(b.asking) > 0 {
-			b.logf("signing key of %s: chat couldn't pick out that peer", b.asking[0])
-			b.asking = b.asking[1:]
-		}
+	case room.Peers:
+		b.present(ev.Peers)
 	}
 }
 
@@ -411,22 +339,32 @@ func (b *Bot) about(text string) bool {
 	}
 }
 
-func (b *Bot) identify(name string) {
-	if b.Verify == nil || name == "" || len(name) > 64 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
-		return
+func (b *Bot) present(peers []room.Peer) {
+	clear(b.keys)
+	clear(b.nickKeys)
+	here := map[string]int{}
+	for _, p := range peers {
+		key := noKey
+		if p.Key != "" {
+			key = b.alias(p.Key, p.Proven)
+		}
+		b.keys[p.ID] = key
+		if here[p.Nick]++; here[p.Nick] == 1 {
+			b.nickKeys[p.Nick] = key
+		} else {
+			delete(b.nickKeys, p.Nick)
+		}
 	}
-	if _, ok := b.keys[name]; ok || slices.Contains(b.asking, name) {
-		return
+	for nick := range b.online {
+		if here[nick] == 0 {
+			b.gone(nick)
+			b.logf("%s isn't in chat's list, so counted as gone", nick)
+		}
 	}
-	nick, id, _ := strings.Cut(name, "#")
-	if err := b.Verify(nick + "#" + id); err != nil {
-		b.logf("couldn't ask chat for a signing key: %v", err)
-		return
+	b.online = here
+	if b.waiting != nil && !b.listed {
+		b.listedNow()
 	}
-	if len(b.asking) >= maxAsking {
-		b.asking = b.asking[1:]
-	}
-	b.asking = append(b.asking, name)
 }
 
 func (b *Bot) alias(fp string, proven bool) string {
@@ -448,17 +386,11 @@ func (b *Bot) alias(fp string, proven bool) string {
 	return a
 }
 
-func (b *Bot) keyOf(name, nick string) string {
-	key := b.keys[name]
+func (b *Bot) label(key, nick string) string {
 	if key != "" && key != ownerKey && b.Owner != "" && looksLikeOwner(nick) {
 		key += ", not Finlay"
 	}
 	return key
-}
-
-func bare(name string) string {
-	nick, _, _ := strings.Cut(name, "#")
-	return nick
 }
 
 func (b *Bot) init() {
@@ -466,10 +398,10 @@ func (b *Bot) init() {
 		b.started = b.now()
 		b.direct = map[string]*conversation{}
 		b.senders = map[string]*bucket{}
-		b.greeted = map[string]time.Time{}
-		b.welcomed = map[string]time.Time{}
+		b.met = map[string]bool{}
 		b.online = map[string]int{}
 		b.keys = map[string]string{}
+		b.nickKeys = map[string]string{}
 		b.aliases = map[string]string{}
 	}
 }
@@ -489,19 +421,10 @@ func (b *Bot) logf(format string, args ...any) {
 
 func (b *Bot) gone(nick string) {
 	delete(b.online, nick)
-	delete(b.room.ungreeted, nick)
 	b.room.add(turn{role: "user", text: "[" + nick + " left]", nick: nick}, 0)
 }
 
 func (b *Bot) listedNow() {
-	for nick := range b.online {
-		if b.roster[nick] == 0 {
-			b.gone(nick)
-			b.logf("%s isn't in chat's list, so counted as gone", nick)
-		}
-	}
-	b.online = b.roster
-	b.roster = nil
 	b.listed = true
 	names := slices.Sorted(maps.Keys(b.online))
 	if len(names) == 0 {
@@ -514,31 +437,27 @@ func (b *Bot) listedNow() {
 	b.logf("chat lists %d here: %s", len(b.online), strings.Join(names, ", "))
 }
 
-func (b *Bot) greets(nick string, now time.Time) bool {
-	if last, ok := b.greeted[nick]; ok && now.Sub(last) < greetEvery {
-		return false
+// identity is who b.met remembers: the key when chat proved one, else the nick.
+func identity(key, nick string) string {
+	if key == "" || key == noKey || key == unprovenKey {
+		return "nick " + nick
 	}
-	if len(b.greeted) >= maxSenders {
-		for name, at := range b.greeted {
-			if now.Sub(at) >= greetEvery {
-				delete(b.greeted, name)
-			}
-		}
+	return key
+}
+
+func (b *Bot) meet(id string) {
+	if len(b.met) >= maxSenders {
+		clear(b.met)
 	}
-	b.greeted[nick] = now
-	return true
+	b.met[id] = true
 }
 
 func (b *Bot) heard(c *conversation, ev room.Event, now time.Time) {
 	trigger := b.allow(ev.Nick, now)
-	b.identify(ev.Sender)
-	t := turn{role: "user", text: ev.Text, nick: ev.Nick, from: ev.Sender, key: b.keyOf(ev.Sender, ev.Nick), mention: ev.Mention, trigger: trigger}
+	t := turn{role: "user", text: ev.Text, nick: ev.Nick, from: ev.ID, key: b.label(b.keys[ev.ID], ev.Nick), mention: ev.Mention, trigger: trigger}
 	if c.peer == "" && !ev.Mention {
 		t.target = b.aimedAt(ev)
 		t.about = t.target == "" && b.about(ev.Text)
-	}
-	if at, ok := b.welcomed[ev.Nick]; ok && c.peer == "" && now.Sub(at) < crossWindow {
-		t.crossed = true
 	}
 	c.add(t, 0)
 	c.heard = now
@@ -692,8 +611,9 @@ func (b *Bot) mark(c *conversation, due, now time.Time) {
 	b.queue = append(b.queue, c)
 }
 
-func (b *Bot) dm(peer string) *conversation {
+func (b *Bot) dm(peer, name string) *conversation {
 	if c, ok := b.direct[peer]; ok {
+		c.name = name
 		return c
 	}
 	if len(b.direct) >= maxDirect {
@@ -705,7 +625,7 @@ func (b *Bot) dm(peer string) *conversation {
 		}
 		delete(b.direct, oldest.peer)
 	}
-	c := &conversation{peer: peer}
+	c := &conversation{peer: peer, name: name}
 	b.direct[peer] = c
 	return c
 }
@@ -743,7 +663,6 @@ func (b *Bot) next(ctx context.Context, results chan<- result) time.Duration {
 				return wait
 			}
 			if !b.listed {
-				b.roster = nil
 				b.logf("chat didn't list its peers within %s; going by joins and leaves", peersWait)
 			}
 			b.waiting = nil
@@ -800,8 +719,12 @@ func (b *Bot) due(now time.Time) (int, time.Duration) {
 
 func (b *Bot) pin(c *conversation) {
 	for i := range c.turns {
-		if t := &c.turns[i]; t.from != "" && t.key == "" && !t.kept {
-			t.key = b.keyOf(t.from, t.nick)
+		t := &c.turns[i]
+		if t.from == "" || t.kept || (t.key != "" && !strings.HasPrefix(t.key, unprovenKey)) {
+			continue
+		}
+		if key := b.label(b.keys[t.from], t.nick); key != "" {
+			t.key = key
 		}
 	}
 }
@@ -810,11 +733,11 @@ func (b *Bot) start(ctx context.Context, c *conversation, results chan<- result)
 	b.pin(c)
 	system := b.system(c)
 	var to []string
-	var joined, crossed map[string]bool
+	fresh := map[string]string{}
 	key, value := "reply", directReply
 	tokens := directTokens
 	if c.peer == "" {
-		if to, joined, crossed = b.addressees(c); len(to) == 0 {
+		if to = b.addressees(c); len(to) == 0 {
 			b.logf("nobody to answer: they spoke to someone else, left, or were over the rate limit")
 			return
 		}
@@ -824,32 +747,28 @@ func (b *Bot) start(ctx context.Context, c *conversation, results chan<- result)
 				only = nick
 			}
 		}
-		key, value = "replies", replySchema(to, joined, crossed, only)
+		key, value = "replies", replySchema(to, only)
 		tokens = 64 + (whyTokens+replyTokens)*len(to)
-		system += "\n\nSince your last turn, " + strings.Join(to, ", ") + " spoke or joined. Each has a field named after them under replies, filled in order. " +
+		system += "\n\nSince your last turn, " + strings.Join(to, ", ") + " spoke. Each has a field named after them under replies, filled in order. " +
 			"why: a few words on who they were talking to and how you can tell (who spoke just before them, whether they named or answered you or someone else, " +
 			"whether they talk to you or about you, as " + b.Nick + "'s, she, her or it). " +
-			`talking_to: "you", "someone else" (another person, or about you rather than to you) or "everyone" (the room in general); ` +
-			`it's "just joined" for someone who just joined. ` +
-			`reply: your answer for "you", empty for "someone else", for "everyone" only when you can really help and nobody else has, ` +
-			"and a greeting for someone who just joined, answering anything they said too. " +
+			`talking_to: "you", "someone else" (another person, or about you rather than to you) or "everyone" (the room in general). ` +
+			`reply: your answer for "you", empty for "someone else", for "everyone" only when you can really help and nobody else has. ` +
 			"A reply answers everything that person said since your last reply, as a whole. " +
 			"Don't start a reply with their @nick; it's added for you."
-		var spoke []string
 		for _, nick := range to {
-			if joined[nick] && c.spokeSince(nick, c.done) {
-				spoke = append(spoke, nick)
+			if id := identity(b.nickKeys[nick], nick); !b.met[id] {
+				fresh[nick] = id
 			}
 		}
-		if len(spoke) > 0 {
-			system += " " + strings.Join(spoke, ", ") + " joined and spoke straight away: greet them and answer what they said in that same reply, " +
-				"as you would anyone talking to you."
-		}
-		if names := slices.Sorted(maps.Keys(crossed)); len(names) > 0 {
-			system += " You greeted " + strings.Join(names, ", ") + " moments before they wrote, so they likely hadn't seen your greeting yet: " +
-				"don't greet them again. Answer what they asked or said, and leave a plain hello from them with an empty reply."
+	} else {
+		// A turn starts on something they just said, so the last line is theirs.
+		nick := c.turns[len(c.turns)-1].nick
+		if id := identity(b.keys[c.peer], nick); !b.met[id] {
+			fresh[nick] = id
 		}
 	}
+	system += "\n\n" + greeting(slices.Sorted(maps.Keys(fresh)))
 	msgs, after := c.messages(system)
 	if msgs[len(msgs)-1].Role != "user" {
 		return
@@ -863,14 +782,7 @@ func (b *Bot) start(ctx context.Context, c *conversation, results chan<- result)
 	}
 	who := "a direct message from " + c.peer
 	if c.peer == "" {
-		names := make([]string, 0, len(to))
-		for _, nick := range to {
-			if joined[nick] {
-				nick += " (just joined)"
-			}
-			names = append(names, nick)
-		}
-		who = strings.Join(names, ", ") + " in the room"
+		who = strings.Join(to, ", ") + " in the room"
 	}
 	b.logf("turn: %s", who)
 	b.busy = true
@@ -886,7 +798,7 @@ func (b *Bot) start(ctx context.Context, c *conversation, results chan<- result)
 		defer cancel()
 		start := time.Now()
 		r := b.answer(ctx, msgs, key, value, tokens, x)
-		r.conv, r.after, r.to, r.joined, r.took = c, after, to, joined, time.Since(start)
+		r.conv, r.after, r.to, r.fresh, r.took = c, after, to, fresh, time.Since(start)
 		results <- r
 	}()
 }
@@ -1103,38 +1015,21 @@ func truncateText(s string, n int) string {
 	return s[:n]
 }
 
-func (b *Bot) addressees(c *conversation) ([]string, map[string]bool, map[string]bool) {
+func (b *Bot) addressees(c *conversation) []string {
 	var to []string
-	joined, crossed := map[string]bool{}, map[string]bool{}
-	open := map[string]bool{}
 	for _, t := range c.turns {
-		if t.seq <= c.done || !t.trigger || (t.join && b.online[t.nick] == 0) {
-			continue
-		}
-		if _, seen := open[t.nick]; !seen {
+		if t.seq > c.done && t.trigger && t.target == "" && !slices.Contains(to, t.nick) {
 			to = append(to, t.nick)
-			open[t.nick] = false
-		}
-		if t.join || c.ungreeted[t.nick] {
-			joined[t.nick] = true
-		}
-		if t.crossed {
-			crossed[t.nick] = true
-		}
-		if t.join || t.target == "" || c.ungreeted[t.nick] {
-			open[t.nick] = true
 		}
 	}
-	to = slices.DeleteFunc(to, func(nick string) bool { return !open[nick] })
-	maps.DeleteFunc(crossed, func(nick string, _ bool) bool { return joined[nick] || !slices.Contains(to, nick) })
 	if len(to) > maxAddressed {
 		b.logf("%d people to answer at once; answering the first %d", len(to), maxAddressed)
 		to = to[:maxAddressed]
 	}
-	return to, joined, crossed
+	return to
 }
 
-func replySchema(to []string, joined, crossed map[string]bool, only string) json.RawMessage {
+func replySchema(to []string, only string) json.RawMessage {
 	branch := func(talkingTo string, minReply, maxReply int) string {
 		return fmt.Sprintf(`{"type":"object","properties":{"why":{"type":"string","minLength":1,"maxLength":%d},"talking_to":{"const":%q},`+
 			`"reply":{"type":"string","minLength":%d,"maxLength":%d}},"required":["why","talking_to","reply"],"additionalProperties":false}`,
@@ -1149,16 +1044,9 @@ func replySchema(to []string, joined, crossed map[string]bool, only string) json
 		key, _ := json.Marshal(nick)
 		s.Write(key)
 		s.WriteByte(':')
-		switch {
-		case joined[nick]:
-			s.WriteString(branch("just joined", 1, replyChars))
-		case nick == only && crossed[nick]:
-			s.WriteString(branch("you", 0, replyChars))
-		case nick == only:
+		if nick == only {
 			s.WriteString(branch("you", 1, replyChars))
-		case crossed[nick]:
-			fmt.Fprintf(&s, `{"anyOf":[%s,%s,%s]}`, branch("you", 0, replyChars), branch("someone else", 0, 0), branch("everyone", 0, replyChars))
-		default:
+		} else {
 			fmt.Fprintf(&s, `{"anyOf":[%s,%s,%s]}`, branch("you", 1, replyChars), branch("someone else", 0, 0), branch("everyone", 0, replyChars))
 		}
 	}
@@ -1201,12 +1089,11 @@ func (b *Bot) finish(r result) {
 	if len(r.used) > 0 {
 		after = ", after " + strings.Join(r.used, ", ")
 	}
-	var lines, shown, welcomed []string
-	quiet, held := 0, 0
+	var lines, shown, answered []string
+	quiet := 0
 	if r.conv.peer != "" {
-		prefix := ":msg " + r.conv.peer + " "
-		if text := room.Clean(dropArt(trimSelf(answer.Reply, b.Nick)), room.MaxLine-len(prefix)); text != "" {
-			lines, shown = append(lines, prefix+text), append(shown, text)
+		if text := room.Clean(dropArt(trimSelf(answer.Reply, b.Nick)), room.MaxLine); text != "" {
+			lines, shown = append(lines, text), append(shown, text)
 			b.logf("reply (%s): %s", r.use, text)
 		}
 	} else {
@@ -1214,23 +1101,14 @@ func (b *Bot) finish(r result) {
 		for _, nick := range r.to {
 			reply := replies[nick]
 			head := fmt.Sprintf("  %s -> %s (%q)", nick, reply.TalkingTo, room.Clean(reply.Why, logChars))
-			if r.joined[nick] && r.conv.spokeSince(nick, r.after) {
-				held++
-				r.conv.ungreet(nick)
-				b.logf("%s: said more while being greeted, so the greeting waits to answer that too", head)
-				continue
-			}
-			if strings.TrimSpace(reply.Reply) == "" || (reply.TalkingTo == "someone else" && !r.joined[nick]) {
+			if strings.TrimSpace(reply.Reply) == "" || reply.TalkingTo == "someone else" {
 				quiet++
 				b.logf("%s: stays quiet", head)
 				continue
 			}
 			prefix := "@" + nick + " "
 			if text := room.Clean(dropArt(trimTo(trimSelf(reply.Reply, b.Nick), nick)), room.MaxLine-len(prefix)); text != "" {
-				lines, shown = append(lines, prefix+text), append(shown, prefix+text)
-				if r.joined[nick] {
-					welcomed = append(welcomed, nick)
-				}
+				lines, shown, answered = append(lines, prefix+text), append(shown, prefix+text), append(answered, nick)
 				b.logf("%s: %s", head, prefix+text)
 			} else {
 				b.logf("%s: empty once cleaned", head)
@@ -1238,9 +1116,6 @@ func (b *Bot) finish(r result) {
 		}
 	}
 	if len(lines) == 0 {
-		if held > 0 {
-			return
-		}
 		if len(r.art) > 0 {
 			b.post(r, r.after, now)
 			return
@@ -1254,7 +1129,7 @@ func (b *Bot) finish(r result) {
 	}
 	sent := 0
 	for _, line := range lines {
-		if err := b.Send(line); err != nil {
+		if err := b.Send(r.conv.peer, line); err != nil {
 			b.logf("couldn't hand a reply to chat: %v", err)
 			break
 		}
@@ -1263,7 +1138,11 @@ func (b *Bot) finish(r result) {
 	if sent == 0 {
 		return
 	}
-	b.welcome(r.conv, welcomed, now)
+	for nick, id := range r.fresh {
+		if r.conv.peer != "" || (replies[nick].TalkingTo == "you" && slices.Contains(answered[:sent], nick)) {
+			b.meet(id)
+		}
+	}
 	r.conv.add(turn{role: "assistant", text: strings.Join(shown[:sent], "\n")}, r.after)
 	if sent == len(lines) && len(r.art) > 0 {
 		b.post(r, r.conv.seq, now)
@@ -1275,24 +1154,12 @@ func (b *Bot) finish(r result) {
 	}
 }
 
-func (b *Bot) welcome(c *conversation, nicks []string, now time.Time) {
-	maps.DeleteFunc(b.welcomed, func(_ string, at time.Time) bool { return now.Sub(at) >= crossWindow })
-	for _, nick := range nicks {
-		b.welcomed[nick] = now
-		delete(c.ungreeted, nick)
-	}
-}
-
 func (b *Bot) post(r result, after uint64, now time.Time) {
-	prefix := ""
-	if r.conv.peer != "" {
-		prefix = ":msg " + r.conv.peer + " "
-	}
 	for _, line := range r.art {
-		if line = indent(line); line == "" || strings.HasPrefix(line, ":") || len(prefix)+len(line) > room.MaxLine {
+		if line = indent(line); line == "" || strings.HasPrefix(line, ":") || len(line) > room.MaxLine {
 			continue
 		}
-		if err := b.Send(prefix + line); err != nil {
+		if err := b.Send(r.conv.peer, line); err != nil {
 			b.logf("couldn't hand the drawing to chat: %v", err)
 			return
 		}
@@ -1350,7 +1217,7 @@ func (b *Bot) system(c *conversation) string {
 		prompt += "\n\n" + b.Tools.Notebook()
 	}
 	if c.peer != "" {
-		s := prompt + "\n\nThis conversation is a direct message from " + c.peer + ": only the two of you see it."
+		s := prompt + "\n\nThis conversation is a direct message from " + c.name + ": only the two of you see it."
 		if b.Owner != "" {
 			s += ownerTalking(b.keys[c.peer] == ownerKey)
 		}
@@ -1362,7 +1229,7 @@ func (b *Bot) system(c *conversation) string {
 	names := make([]string, 0, len(b.online))
 	owner := ""
 	for nick := range b.online {
-		key := b.keyOf(nick, nick)
+		key := b.label(b.nickKeys[nick], nick)
 		if key == ownerKey {
 			owner = nick
 		}
@@ -1442,7 +1309,6 @@ type turn struct {
 	trigger bool
 	kept    bool
 	vibe    string
-	crossed bool
 }
 
 func (t turn) who() string {
@@ -1475,18 +1341,18 @@ func (t turn) line() string {
 }
 
 type conversation struct {
-	peer      string
-	ungreeted map[string]bool
-	turns     []turn
-	size      int
-	seq       uint64
-	done      uint64
-	latest    uint64
-	pending   bool
-	queued    bool
-	heard     time.Time
-	first     time.Time
-	due       time.Time
+	peer    string
+	name    string
+	turns   []turn
+	size    int
+	seq     uint64
+	done    uint64
+	latest  uint64
+	pending bool
+	queued  bool
+	heard   time.Time
+	first   time.Time
+	due     time.Time
 }
 
 func (c *conversation) where() string {
@@ -1494,19 +1360,6 @@ func (c *conversation) where() string {
 		return "the room"
 	}
 	return "a direct message"
-}
-
-func (c *conversation) spokeSince(nick string, after uint64) bool {
-	return slices.ContainsFunc(c.turns, func(t turn) bool {
-		return t.seq > after && t.nick == nick && t.from != "" && !t.join && t.trigger
-	})
-}
-
-func (c *conversation) ungreet(nick string) {
-	if c.ungreeted == nil {
-		c.ungreeted = map[string]bool{}
-	}
-	c.ungreeted[nick] = true
 }
 
 func (c *conversation) add(t turn, after uint64) {

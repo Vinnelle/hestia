@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 
-version=3.24.2
-branch=v3.24
-iso_sha256=3ab424762af704b2c2a9e57df1dc37f982af260071504d977f2fb96822e7130b
+version=3.25.1
+branch=v3.25
+iso_sha256=898a1dbca84095f8d154feb34c190d2e7d0c158057bf4013b41b666212d57352
 cmdline="console=tty0 console=ttyS0,115200 ipv6.disable=1 init_on_alloc=1 init_on_free=1 page_alloc.shuffle=1 slab_nomerge randomize_kstack_offset=on vsyscall=none debugfs=off"
 
 case "$(cat /etc/alpine-release 2>/dev/null)" in
@@ -29,7 +29,7 @@ echo "==> fetching signed packages from $branch"
 mkdir -p "$work/relay/apks"
 apk fetch --quiet --update-cache --recursive \
   --repositories-file /dev/null --repository "$mirror/main" --repository "$mirror/community" \
-  --output "$work/relay/apks" iproute2-minimal nftables prometheus-node-exporter wireguard-tools-wg
+  --output "$work/relay/apks" busybox-suid iproute2-minimal nftables prometheus-node-exporter wireguard-tools-wg
 for apk in "$work/relay/apks"/*.apk; do
   echo "    $(basename "$apk" .apk)"
 done

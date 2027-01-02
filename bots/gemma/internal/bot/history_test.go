@@ -25,9 +25,8 @@ func TestHistoryLastsARestart(t *testing.T) {
 
 	h := newHarness("hi")
 	h.bot.History = openHistory(t, path, 1)
-	h.bot.Verify = func(string) error { return nil }
 	h.join("alice", 2)
-	h.answerVerify("alice", keyA, true)
+	h.peers(peer("alice", keyA, true))
 	h.say(room.Message, "alice", "my favourite colour is green")
 	h.say(room.Message, "bob", "hello")
 	h.say(room.Direct, "carol", "a secret")
@@ -40,7 +39,6 @@ func TestHistoryLastsARestart(t *testing.T) {
 
 	h2 := newHarness("hey")
 	h2.bot.History = openHistory(t, path, 1)
-	h2.bot.Verify = func(string) error { return nil }
 	h2.bot.restore()
 	if h2.step() {
 		t.Fatal("answered what was said before the restart")
@@ -48,10 +46,12 @@ func TestHistoryLastsARestart(t *testing.T) {
 	if len(h2.bot.direct) != 0 {
 		t.Error("kept a direct message")
 	}
+	if !h2.bot.met["key 1"] || !h2.bot.met["nick bob"] {
+		t.Errorf("forgot who it has talked with: %v", h2.bot.met)
+	}
 	h2.join("alice", 2)
-	h2.answerVerify("alice", keyB, true)
 	h2.join("bob", 3)
-	h2.answerVerify("bob", keyC, true)
+	h2.peers(peer("alice", keyB, true), peer("bob", keyC, true))
 	h2.say(room.Message, "alice", "i'm alice")
 	h2.say(room.Message, "bob", "it's bob")
 	if !h2.step() {

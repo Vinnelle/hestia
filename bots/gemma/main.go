@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -35,7 +36,7 @@ const (
 	botGrace    = 5 * time.Second
 	updateEvery = 24 * time.Hour
 	updateRetry = time.Hour
-	updateWait  = 3 * time.Minute
+	updateWait  = 10 * time.Minute
 	torFold     = 10 * time.Minute
 )
 
@@ -78,18 +79,39 @@ func (r *repeats) flush() {
 }
 
 type input struct {
-	mu sync.Mutex
-	w  io.WriteCloser
+	mu   sync.Mutex
+	w    io.WriteCloser
+	open bool
 }
 
-func (in *input) write(s string) error {
+func (in *input) write(v any) error {
+	line, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	if in.w == nil {
 		return errors.New("chat is restarting")
 	}
-	_, err := io.WriteString(in.w, s)
+	_, err = in.w.Write(append(line, '\n'))
 	return err
+}
+
+func (in *input) say(v any) error {
+	in.mu.Lock()
+	open := in.open
+	in.mu.Unlock()
+	if !open {
+		return errors.New("chat isn't in the room yet")
+	}
+	return in.write(v)
+}
+
+func (in *input) joined() {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.open = true
 }
 
 func (in *input) use(w io.WriteCloser) {
@@ -98,7 +120,7 @@ func (in *input) use(w io.WriteCloser) {
 	if in.w != nil {
 		in.w.Close()
 	}
-	in.w = w
+	in.w, in.open = w, false
 }
 
 type process struct {
@@ -224,14 +246,14 @@ func run(ctx context.Context) error {
 			Model:   os.Getenv("LLM_MODEL"),
 			APIKey:  os.Getenv("LLM_API_KEY"),
 		},
-		Send: func(line string) error {
-			return in.write(line + "\n")
+		Send: func(peer, text string) error {
+			if peer != "" {
+				return in.say(map[string]any{"cmd": "dm", "peer": peer, "text": text})
+			}
+			return in.say(map[string]any{"cmd": "send", "text": text})
 		},
 		Peers: func() error {
-			return in.write(":peers\n:timer\n")
-		},
-		Verify: func(name string) error {
-			return in.write(":verify " + name + "\n")
+			return in.say(map[string]any{"cmd": "state"})
 		},
 		Tools:   box,
 		History: kept,
@@ -252,12 +274,10 @@ func run(ctx context.Context) error {
 		}
 	}()
 	for {
-		var stdin io.WriteCloser
-		chat, stdin, err = startChat(ctx, chatPath, nick, viaTor, events)
+		chat, err = startChat(ctx, chatPath, nick, viaTor, in, events)
 		if err != nil {
 			return err
 		}
-		in.use(stdin)
 		select {
 		case <-ctx.Done():
 			log.Print("leaving the room")
@@ -290,7 +310,7 @@ func run(ctx context.Context) error {
 	}
 }
 
-var releaseVersion = regexp.MustCompile(`^chat (\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b`)
+var releaseVersion = regexp.MustCompile(`^chat(?:-tui)? (\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b`)
 
 func loadDocs(ctx context.Context, docs *tools.Docs, chatPath string) {
 	if docs == nil {
@@ -534,61 +554,78 @@ func chatEnv(home string) []string {
 	}
 }
 
-func startChat(ctx context.Context, path, nick string, viaTor bool, events chan<- room.Event) (*process, io.WriteCloser, error) {
+func startChat(ctx context.Context, path, nick string, viaTor bool, in *input, events chan<- room.Event) (*process, error) {
 	home := env("CHAT_HOME", "/home/gemma")
-	args := []string{"--simple", "--session", env("CHAT_SESSION", "vin-moe-party"), "--nick", nick, "--verify-optional"}
-	if colour := os.Getenv("CHAT_COLOUR"); colour != "" {
-		args = append(args, "--colour", colour)
-	}
-	vars := append(chatEnv(home), "CHAT_PASSWORD="+os.Getenv("CHAT_PASSWORD"))
-	if password := os.Getenv("CHAT_SIGN_PASSWORD"); password != "" {
-		args = append(args, "--identity", "age-nonick")
-		vars = append(vars, "CHAT_SIGN_PASSWORD="+password)
-	}
-	if viaTor {
-		args = append(args, "--routing", "tor", "--tor-launch", "never",
-			"--tor-socks", socksPort, "--tor-control", controlPort, "--nostr", "always")
-	}
-	args = append(args, strings.Fields(os.Getenv("CHAT_ARGS"))...)
-
-	cmd := exec.Command(path, args...)
-	cmd.Env = vars
+	cmd := exec.Command(path, "--json")
+	cmd.Env = append(chatEnv(home), "CHAT_PASSWORD="+os.Getenv("CHAT_PASSWORD"))
 	cmd.Dir = home
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	chat, err := start(cmd)
 	if err != nil {
-		return nil, nil, fmt.Errorf("starting chat: %w", err)
+		return nil, fmt.Errorf("starting chat: %w", err)
+	}
+	in.use(stdin)
+
+	route := map[string]any{"mode": "udp"}
+	if viaTor {
+		route = map[string]any{"mode": "tor", "nostr": "always"}
+	}
+	join := map[string]any{"cmd": "start", "room": env("CHAT_SESSION", "vin-moe-party"), "nick": nick, "route": route}
+	if colour := os.Getenv("CHAT_COLOUR"); colour != "" {
+		join["colour"] = colour
+	}
+	first := join
+	if password := os.Getenv("CHAT_SIGN_PASSWORD"); password != "" {
+		first = map[string]any{"cmd": "identity", "kind": "age", "password": password, "with_nick": false}
+	}
+	if err := in.write(first); err != nil {
+		chat.stop(chatGrace)
+		return nil, fmt.Errorf("talking to chat: %w", err)
 	}
 	go func() {
 		joined := false
+		var reader room.Reader
 		sc := bufio.NewScanner(out)
 		sc.Buffer(make([]byte, 64<<10), 1<<20)
 		for sc.Scan() {
-			ev := room.Parse(sc.Text())
-			if !joined {
-				log.Printf("chat: %s", sc.Text())
-				if joined = ev.Kind == room.Banner; !joined {
-					continue
-				}
-			} else {
+			for _, ev := range reader.Parse(sc.Bytes()) {
 				switch ev.Kind {
-				case room.Banner, room.Console, room.Other:
+				case room.Other, room.Identity, room.Banner, room.Console, room.Failure:
 					log.Printf("chat: %s", ev.Text)
 				}
-			}
-			select {
-			case events <- ev:
-			case <-ctx.Done():
+				switch {
+				case ev.Kind == room.Banner:
+					joined = true
+					in.joined()
+				case joined:
+				case ev.Kind == room.Identity:
+					if err := in.write(join); err != nil {
+						log.Printf("couldn't join the room: %v", err)
+					}
+				case ev.Kind == room.Failure:
+					stdin.Close()
+				}
+				if !joined {
+					continue
+				}
+				select {
+				case events <- ev:
+				case <-ctx.Done():
+				}
 			}
 		}
+		if err := sc.Err(); err != nil && !errors.Is(err, os.ErrClosed) {
+			log.Printf("couldn't read chat's output: %v", err)
+			stdin.Close()
+		}
 	}()
-	return chat, stdin, nil
+	return chat, nil
 }

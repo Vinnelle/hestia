@@ -1,8 +1,9 @@
 package room
 
 import (
-	"regexp"
-	"strconv"
+	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -12,122 +13,164 @@ type Kind int
 
 const (
 	Other Kind = iota
+	Identity
 	Banner
 	Console
+	Failure
 	Message
 	Direct
-	Own
 	Join
 	Leave
-	PeersHead
-	PeersEntry
-	PeersNone
-	Timer
-	VerifyCode
-	Fingerprint
-	BadSignature
-	VerifyEnd
-	VerifyMiss
+	Peers
 )
+
+type Peer struct {
+	ID     string
+	Name   string
+	Nick   string
+	Key    string
+	Proven bool
+}
 
 type Event struct {
 	Kind    Kind
+	ID      string
 	Sender  string
 	Nick    string
 	Text    string
 	Online  int
 	Mention bool
+	Peers   []Peer
 }
 
-const MaxLine = 880
-
-var (
-	stamp  = regexp.MustCompile(`^\[\d{2}:\d{2}\] `)
-	sender = regexp.MustCompile(`^([^()#:@\s][^()#:@]*?)(#[0-9a-f]{8})?((?: \((?:[^()]|\([^()]*\))*\))*)$`)
-	tag    = regexp.MustCompile(` \(((?:[^()]|\([^()]*\))*)\)`)
-	joined = regexp.MustCompile(`^\* ([^()#:@\s][^()#:@]*?)(#[0-9a-f]{8})? \((?:verified|unverified|\x{26A0} signature invalid)\)(?: \[keeps history\])? joined \((\d+) online\)$`)
-	left   = regexp.MustCompile(`^\* ([^()#:@\s][^()#:@]*?)(#[0-9a-f]{8})? (?:left|timed out|went offline) \((\d+) online\)$`)
-	online = regexp.MustCompile(` \((\d+) online\)$`)
-	peers  = regexp.MustCompile(`^\* online: [^()#:@]+ \(you\), and:$`)
-	peer   = regexp.MustCompile(`^\*   ([^()#:@\s][^()#:@]*?)(#[0-9a-f]{8}) \(verify .*\)$`)
-	timer  = regexp.MustCompile(`^\* (?:no message timer here|messages here go after) `)
-	code   = regexp.MustCompile(`^\* ([^()#:@\s][^()#:@]*?)(#[0-9a-f]{8})?: verify code `)
-	signer = regexp.MustCompile(`^\* ([^()#:@\s][^()#:@]*?)(#[0-9a-f]{8})?: signing identity fingerprint ([0-9a-f]{4}(?: [0-9a-f]{4})+) \((verified|unverified|\x{26A0} signature invalid)\)$`)
-	ended  = regexp.MustCompile(`^\* read the code out to them over another channel `)
-	missed = regexp.MustCompile(`^\* (?:no online peer named '|more than one peer is called )`)
+const (
+	MaxLine   = 880
+	Interface = 1
 )
 
-func Parse(line string) Event {
-	loc := stamp.FindStringIndex(line)
-	if loc == nil {
-		if strings.HasPrefix(line, "session '") {
-			return Event{Kind: Banner, Text: line}
-		}
-		return Event{Kind: Other, Text: line}
+type Reader struct {
+	peers []Peer
+}
+
+func (r *Reader) Parse(line []byte) []Event {
+	var head struct {
+		T string `json:"t"`
 	}
-	body := line[loc[1]:]
-	if strings.HasPrefix(body, "* ") {
-		if m := joined.FindStringSubmatch(body); m != nil {
-			n, _ := strconv.Atoi(m[3])
-			return Event{Kind: Join, Sender: m[1] + m[2], Nick: m[1], Online: n}
-		}
-		if m := left.FindStringSubmatch(body); m != nil {
-			n, _ := strconv.Atoi(m[3])
-			return Event{Kind: Leave, Sender: m[1] + m[2], Nick: m[1], Online: n}
-		}
-		if m := peer.FindStringSubmatch(body); m != nil {
-			return Event{Kind: PeersEntry, Sender: m[1] + m[2], Nick: m[1]}
-		}
-		if m := code.FindStringSubmatch(body); m != nil {
-			return Event{Kind: VerifyCode, Sender: m[1] + m[2], Nick: m[1]}
-		}
-		if m := signer.FindStringSubmatch(body); m != nil {
-			kind := BadSignature
-			if m[4] == "verified" {
-				kind = Fingerprint
-			}
-			return Event{Kind: kind, Sender: m[1] + m[2], Nick: m[1], Text: strings.ReplaceAll(m[3], " ", "")}
-		}
-		switch {
-		case ended.MatchString(body):
-			return Event{Kind: VerifyEnd}
-		case missed.MatchString(body):
-			return Event{Kind: VerifyMiss}
-		case peers.MatchString(body):
-			return Event{Kind: PeersHead}
-		case body == "* nobody else yet":
-			return Event{Kind: PeersNone}
-		case timer.MatchString(body):
-			return Event{Kind: Timer, Text: body}
-		}
-		if m := online.FindStringSubmatch(body); m != nil {
-			n, _ := strconv.Atoi(m[1])
-			return Event{Kind: Leave, Online: n}
-		}
-		return Event{Kind: Console, Text: body}
+	if err := json.Unmarshal(line, &head); err != nil {
+		return []Event{{Kind: Other, Text: "a line that isn't a JSON object"}}
 	}
-	mention := strings.HasPrefix(body, "@ ")
-	head, text, ok := strings.Cut(strings.TrimPrefix(body, "@ "), ": ")
-	m := sender.FindStringSubmatch(head)
-	if !ok || m == nil {
-		return Event{Kind: Console, Text: body}
+	events, err := r.parse(head.T, line)
+	if err != nil {
+		return []Event{{Kind: Other, Text: fmt.Sprintf("couldn't read a %q line", head.T)}}
 	}
-	kind := Message
-	for _, t := range tag.FindAllStringSubmatch(m[3], -1) {
-		switch v := t[1]; {
-		case v == "you":
-			kind = Own
-		case v == "→ you":
-			if kind != Own {
-				kind = Direct
-			}
-		case strings.HasPrefix(v, "→ "), strings.HasPrefix(v, "via "),
-			v == "code compared", v == "codes differ", v == "code not compared":
-		default:
-			return Event{Kind: Console, Text: body}
+	return events
+}
+
+func (r *Reader) parse(t string, line []byte) ([]Event, error) {
+	switch t {
+	case "hello":
+		var m struct {
+			V       int    `json:"v"`
+			Version string `json:"version"`
+		}
+		if err := json.Unmarshal(line, &m); err != nil {
+			return nil, err
+		}
+		if m.V != Interface {
+			return []Event{{Kind: Failure, Text: fmt.Sprintf("chat %s speaks version %d of its JSON interface, not %d", m.Version, m.V, Interface)}}, nil
+		}
+		return []Event{{Kind: Other, Text: "chat " + m.Version}}, nil
+	case "identity":
+		var m struct {
+			Fingerprint string `json:"fingerprint"`
+		}
+		if err := json.Unmarshal(line, &m); err != nil {
+			return nil, err
+		}
+		return []Event{{Kind: Identity, Text: "signing as " + m.Fingerprint}}, nil
+	case "ready", "moved":
+		r.peers = nil
+		return []Event{{Kind: Banner, Text: "in the room"}}, nil
+	case "error":
+		var m struct {
+			Text string `json:"text"`
+		}
+		err := json.Unmarshal(line, &m)
+		return []Event{{Kind: Failure, Text: m.Text}}, err
+	case "peers":
+		return r.list(line)
+	case "line":
+		return r.said(line)
+	}
+	return nil, nil
+}
+
+func (r *Reader) list(line []byte) ([]Event, error) {
+	var m struct {
+		List []struct {
+			ID          string `json:"id"`
+			Name        string `json:"name"`
+			Nick        string `json:"nick"`
+			Signed      string `json:"signed"`
+			Fingerprint string `json:"fingerprint"`
+		} `json:"list"`
+	}
+	if err := json.Unmarshal(line, &m); err != nil {
+		return nil, err
+	}
+	now := make([]Peer, 0, len(m.List))
+	for _, p := range m.List {
+		now = append(now, Peer{ID: p.ID, Name: p.Name, Nick: p.Nick,
+			Key: strings.ReplaceAll(p.Fingerprint, " ", ""), Proven: p.Signed == "verified"})
+	}
+	has := func(peers []Peer, id string) bool {
+		return slices.ContainsFunc(peers, func(p Peer) bool { return p.ID == id })
+	}
+	var events []Event
+	online := len(r.peers) + 1
+	for _, p := range r.peers {
+		if !has(now, p.ID) {
+			online--
+			events = append(events, Event{Kind: Leave, ID: p.ID, Sender: p.Name, Nick: p.Nick, Online: online})
 		}
 	}
-	return Event{Kind: kind, Sender: m[1] + m[2], Nick: m[1], Text: text, Mention: mention}
+	for _, p := range now {
+		if !has(r.peers, p.ID) {
+			online++
+			events = append(events, Event{Kind: Join, ID: p.ID, Sender: p.Name, Nick: p.Nick, Online: online})
+		}
+	}
+	r.peers = now
+	return append(events, Event{Kind: Peers, Peers: now}), nil
+}
+
+func (r *Reader) said(line []byte) ([]Event, error) {
+	var m struct {
+		Kind    string `json:"kind"`
+		Text    string `json:"text"`
+		From    string `json:"from"`
+		Nick    string `json:"nick"`
+		Mine    bool   `json:"mine"`
+		Direct  bool   `json:"direct"`
+		Mention bool   `json:"mention"`
+	}
+	if err := json.Unmarshal(line, &m); err != nil {
+		return nil, err
+	}
+	if m.Kind != "message" {
+		return []Event{{Kind: Console, Text: m.Text}}, nil
+	}
+	if m.Mine {
+		return nil, nil
+	}
+	ev := Event{Kind: Message, ID: m.From, Sender: m.Nick, Nick: m.Nick, Text: m.Text, Mention: m.Mention}
+	if i := slices.IndexFunc(r.peers, func(p Peer) bool { return p.ID == m.From }); i >= 0 {
+		ev.Sender = r.peers[i].Name
+	}
+	if m.Direct {
+		ev.Kind = Direct
+	}
+	return []Event{ev}, nil
 }
 
 func Clean(s string, max int) string {

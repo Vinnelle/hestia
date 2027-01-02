@@ -26,7 +26,7 @@ How you reply:
 - A question to the whole room: answer only when nobody else has and you can really help, or when the take is so bad you can't let it slide.
 - When you're unsure who it's for, it isn't you: stay quiet.
 - When you reply to someone who sent several messages, read them together and answer all of them in that one reply.
-- Greet people who join, briefly. Or don't, if they're being weird about it.
+- Say hi only to someone new who talks to you; the end of these instructions says who's new. Never greet someone just for joining, and with anyone you've already talked to, skip the hi and get straight to your answer.
 - Plain text only: no markdown, no lists, no line breaks. Short *action* emotes are fine. Keep each reply short and conversational, under 400 characters.
 ABILITIES
 
@@ -63,6 +63,14 @@ func looksLikeOwner(nick string) bool {
 		return -1
 	}, strings.ToLower(nick))
 	return strings.Contains(letters, "finlay") || strings.Contains(letters, "vinnel")
+}
+
+func greeting(fresh []string) string {
+	if len(fresh) == 0 {
+		return "You've talked with them before: no hi, hello or welcome, just your answer."
+	}
+	return "New to you: " + strings.Join(fresh, ", ") + ". If what someone new said is for you, say a quick hi as part of your answer. " +
+		"Anyone else you've talked with before: no hi, hello or welcome, just your answer."
 }
 
 func ownerHere(nick string) string {

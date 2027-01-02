@@ -24,6 +24,7 @@ type kept struct {
 	Turns   []keptTurn        `json:"turns"`
 	Aliases map[string]string `json:"aliases,omitempty"`
 	Counted int               `json:"counted,omitempty"`
+	Met     map[string]bool   `json:"met,omitempty"`
 }
 
 type keptTurn struct {

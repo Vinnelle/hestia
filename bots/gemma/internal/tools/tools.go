@@ -98,8 +98,8 @@ func (t *Toolbox) list() []tool {
 			name:  "docs",
 			args:  []arg{text("query", 1, maxQuery)},
 			about: "docs (query): search chat's own documentation, at the version you run, for a command, setting, option or how something works. You get the best-matching sections and a link to each.",
-			more: "Searches chat's documentation, fetched over Tor from github.com/Vinnelle/chat at the version you run: the README, every page in docs/ " +
-				"(getting started, usage, security, routing, files and pictures, saves, the wire protocol, architecture, building, releasing) and SECURITY.md. " +
+			more: "Searches chat's documentation, fetched over Tor from github.com/chat-labs/chat at the version you run: the README, chat-tui's (the terminal app: usage, commands, settings) and " +
+				"the pages it links to, and chat-core's (the protocol, security, routing and networking). " +
 				"You get the 3 sections that match the most of your words, with a GitHub link to each. It matches words, not meaning, so use the words the docs would.",
 			status: t.Docs.Loaded,
 			run:    func(ctx context.Context, c Call) (string, error) { return t.Docs.Search(ctx, c.Query) },

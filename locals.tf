@@ -116,8 +116,8 @@ locals {
 }
 
 locals {
-  talos_version    = "v1.14.4"
-  talos_iso_sha256 = "7929a1d5c8d6316dbd519a18084c9e173701e7240e50b8a89a2f9e72f036fb33"
+  talos_version    = "v1.15.0"
+  talos_iso_sha256 = "c19a70d763cd442d62743e2d7e6d9617664dff9554a26b5c4fed75c75931c8e0"
 
   relay_forwards = jsondecode(file("${path.module}/platform/relay/forwards.json"))
 }

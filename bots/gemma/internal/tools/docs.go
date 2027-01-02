@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	docsRaw      = "https://raw.githubusercontent.com/Vinnelle/chat/"
-	docsBlob     = "https://github.com/Vinnelle/chat/blob/"
-	docsIndex    = "docs/README.md"
+	docsRaw      = "https://raw.githubusercontent.com/chat-labs/chat/"
+	docsBlob     = "https://github.com/chat-labs/chat/blob/"
+	docsIndex    = "chat-tui/README.md"
 	docsChars    = 4500
 	sectionChars = 2500
 	docsSections = 3
@@ -58,7 +58,7 @@ func (d *Docs) Load(ctx context.Context, tag string) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", docsIndex, err)
 	}
-	files := []string{"README.md", docsIndex}
+	files := []string{"README.md", docsIndex, "chat-core/README.md"}
 	for _, m := range docLink.FindAllStringSubmatch(index, -1) {
 		file := path.Clean(path.Join(path.Dir(docsIndex), m[1]))
 		if strings.HasPrefix(file, "../") || strings.Contains(file, "..") || len(files) >= maxDocs || slices.Contains(files, file) {

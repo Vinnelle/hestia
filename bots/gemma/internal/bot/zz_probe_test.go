@@ -93,7 +93,7 @@ func TestProbeScreenshot(t *testing.T) {
 				continue
 			}
 			mention := strings.Contains(strings.ToLower(l.text), "@gemma")
-			h.bot.Handle(room.Event{Kind: room.Message, Sender: l.who, Nick: l.who, Text: l.text, Mention: mention})
+			h.bot.Handle(room.Event{Kind: room.Message, ID: l.who, Sender: l.who, Nick: l.who, Text: l.text, Mention: mention})
 			fmt.Printf("%s: %s\n", l.who, l.text)
 		}
 		before := len(h.sent)
@@ -141,7 +141,7 @@ func TestProbeFeatures(t *testing.T) {
 	h.bot.ctx, h.bot.guesses = context.Background(), make(chan guess, 16)
 	h.bot.Logf = func(f string, a ...any) { fmt.Printf("    log: "+f+"\n", a...) }
 	h.bot.Owner = finlayKey
-	h.bot.keys["finlay"] = ownerKey
+	h.bot.keys["finlay"], h.bot.nickKeys["finlay"] = ownerKey, ownerKey
 	h.bot.online["finlay"] = 1
 	script := [][]line{
 		{{"finlay", "Hello Gemma, I have upgraded you. Show off your new features"}},
@@ -175,7 +175,7 @@ func TestProbeFeatures(t *testing.T) {
 				continue
 			}
 			mention := strings.Contains(strings.ToLower(l.text), "@gemma")
-			h.bot.Handle(room.Event{Kind: room.Message, Sender: l.who, Nick: l.who, Text: l.text, Mention: mention})
+			h.bot.Handle(room.Event{Kind: room.Message, ID: l.who, Sender: l.who, Nick: l.who, Text: l.text, Mention: mention})
 			fmt.Printf("%s: %s\n", l.who, l.text)
 			h.bot.guessed(<-h.bot.guesses)
 		}

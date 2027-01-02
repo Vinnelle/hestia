@@ -54,11 +54,12 @@ const usage = "# Usage\n\nchat runs in the terminal.\n\n## Commands\n\n:new make
 
 func docsSite() pages {
 	return pages{
-		docsRaw + "v0.5.4/README.md":           page("text/plain", "# chat\n\nAn encrypted group chat.\n"),
-		docsRaw + "v0.5.4/docs/README.md":      page("text/plain", "# Documentation\n\n- [Usage](usage.md): commands.\n- [Gone](gone.md)\n- [Security](../SECURITY.md)\n- [Escape](../../etc/passwd.md)\n"),
-		docsRaw + "v0.5.4/docs/usage.md":       page("text/plain", usage),
-		docsRaw + "v0.5.4/SECURITY.md":         page("text/plain", "# Security\n\nReport vulnerabilities by email.\n"),
-		docsRaw + "v0.5.4/docs/does-not-exist": page("text/plain", ""),
+		docsRaw + "v0.5.4/README.md":               page("text/plain", "# chat\n\nAn encrypted group chat.\n"),
+		docsRaw + "v0.5.4/chat-core/README.md":     page("text/plain", "# chat-core\n\nThe protocol.\n"),
+		docsRaw + "v0.5.4/chat-tui/README.md":      page("text/plain", "# Documentation\n\n- [Usage](usage.md): commands.\n- [Gone](gone.md)\n- [Security](../SECURITY.md)\n- [Escape](../../etc/passwd.md)\n"),
+		docsRaw + "v0.5.4/chat-tui/usage.md":       page("text/plain", usage),
+		docsRaw + "v0.5.4/SECURITY.md":             page("text/plain", "# Security\n\nReport vulnerabilities by email.\n"),
+		docsRaw + "v0.5.4/chat-tui/does-not-exist": page("text/plain", ""),
 	}
 }
 
@@ -71,14 +72,14 @@ func TestDocs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 6 {
-		t.Errorf("loaded %d sections; want 6", n)
+	if n != 7 {
+		t.Errorf("loaded %d sections; want 7", n)
 	}
 	got, err := d.Search(context.Background(), "How do I verify someone?")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(got, "chat's docs at v0.5.4, best matches first:\n\ndocs/usage.md, \"Commands\" <https://github.com/Vinnelle/chat/blob/v0.5.4/docs/usage.md>\n:new makes") {
+	if !strings.HasPrefix(got, "chat's docs at v0.5.4, best matches first:\n\nchat-tui/usage.md, \"Commands\" <https://github.com/chat-labs/chat/blob/v0.5.4/chat-tui/usage.md>\n:new makes") {
 		t.Errorf("verify found:\n%s", got)
 	}
 	got, _ = d.Search(context.Background(), "chat settings colours")
@@ -178,7 +179,7 @@ func TestAbilities(t *testing.T) {
 	}
 	for _, want := range []string{
 		"- read (url, find): Opens a public http or https page over Tor",
-		"Now: chat v0.5.4's docs are loaded, 6 sections from 4 pages.",
+		"Now: chat v0.5.4's docs are loaded, 7 sections from 5 pages.",
 		"- manual (page, find): Fetches, over Tor, the tldr-pages examples",
 		"Poses: sit, wave, head, sign (sign holds up a sign with the caption on it). Faces: happy, uwu, excited, curious, sleepy, wink, sus.",
 		"- note (text): Writes a note in your notebook, which lasts across restarts: up to 30 notes of 200 characters, numbered for good. You see the whole notebook every turn. Now: 0 of 30 notes used.",

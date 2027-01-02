@@ -136,7 +136,7 @@ resource "kubernetes_deployment_v1" "llm" {
 
         container {
           name  = "llama-server"
-          image = "ghcr.io/ggml-org/llama.cpp:server-cuda-b12182@sha256:77e84a5d6d885c07afbda0ae2fe48f4943f5181c8c8fe3b2e4231e8a1498bb24"
+          image = "ghcr.io/ggml-org/llama.cpp:server-cuda-b12679@sha256:fbd1c7239e4a14fdb973aa114add9ab7057f10ff632f6147890ff1843a607f3b"
           args = [
             "--model", "/models/${local.model.file}",
             "--alias", local.model.alias,

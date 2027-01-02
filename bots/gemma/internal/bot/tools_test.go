@@ -143,7 +143,7 @@ func TestAnswersWithoutToolsInOneCall(t *testing.T) {
 
 	h.say(room.Direct, "bob", "psst")
 	h.step()
-	if got := h.sent[len(h.sent)-1]; got != ":msg bob hi" || len(h.llm.seen) != 2 {
+	if got := h.sent[len(h.sent)-1]; got != "to bob: hi" || len(h.llm.seen) != 2 {
 		t.Fatalf("sent %q after %d asks", got, len(h.llm.seen))
 	}
 	if branches := anyOf(h.llm.schemas[1]); len(branches) != 2 || strings.Join(required(branches[1]), ",") != "need,tools,reply" {
@@ -225,7 +225,7 @@ func TestADrawingGoesUpAfterTheReply(t *testing.T) {
 	h.llm.plans = []string{draw}
 	h.say(room.Direct, "bob", "draw yourself pls")
 	h.step()
-	if got := h.sent[len(h.sent)-1]; got != ":msg bob \u00a0\u00a0\u00a0`---'" {
+	if got := h.sent[len(h.sent)-1]; got != "to bob: \u00a0\u00a0\u00a0`---'" {
 		t.Errorf("a direct message's drawing ended with %q", got)
 	}
 }

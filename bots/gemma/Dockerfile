@@ -1,8 +1,8 @@
-FROM mirror.vinnel.cloud/library/golang:1.27-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS build
+FROM mirror.vinnel.cloud/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /app
 
-ADD --checksum=sha256:1168849a67369e3c0264d4cc28eeb7135394ba563d2a750e825bea77f37274d7 \
-    https://github.com/Vinnelle/chat/releases/download/v0.5.4/chat-linux-x86_64 /chat
+ADD --checksum=sha256:d77240548b1f1505802c80675ae119361a2c5d75100fc0a7dbc2ffddc90f0a98 \
+    https://github.com/chat-labs/chat/releases/download/v0.6.1/chat-linux-x86_64 /chat
 RUN chmod 0755 /chat
 
 COPY go.mod go.sum ./

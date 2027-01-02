@@ -196,7 +196,7 @@ resource "kubernetes_deployment_v1" "gitlab" {
 
         container {
           name  = "gitlab"
-          image = "gitlab/gitlab-ce:19.6.4-ce.0@sha256:1479c25f46fd57b3aee2f4075180b8d12545f4675c160f5f2d30ca07f8e027ed"
+          image = "gitlab/gitlab-ce:19.7.0-ce.0@sha256:ee679d1bf127f7494bf39b8028193b4fab2dc71705856c19fc6f78ef94fc3716"
 
           env {
             name  = "GITLAB_OMNIBUS_CONFIG"
@@ -736,7 +736,7 @@ locals {
       [runners.kubernetes]
         namespace             = "${kubernetes_namespace_v1.forge.metadata[0].name}"
         service_account       = "${kubernetes_service_account_v1.gitlab_runner.metadata[0].name}"
-        image                 = "alpine:3.24"
+        image                 = "alpine:3.25"
         image_pull_secrets    = ["${kubernetes_secret_v1.registry_dockerconfig_gitlab.metadata[0].name}"]
         host_aliases          = [{ ip = "${var.node_ip}", hostnames = ["registry.vinnel.cloud", "gitlab.vinnel.cloud", "artifacts.vinnel.cloud", "mirror.vinnel.cloud"] }]
         memory_request        = "64Mi"
@@ -791,7 +791,7 @@ resource "kubernetes_deployment_v1" "gitlab_runner" {
 
         container {
           name  = "gitlab-runner"
-          image = "gitlab/gitlab-runner:v19.5.3@sha256:ffe21f021468d4aa1e56f05316d88597c23bf4818840e8edaa858131fabd7991"
+          image = "gitlab/gitlab-runner:v19.7.0@sha256:38e4920459df37a1ead36c8d02116c876e584134ce99bfe7dea2e50e7d81afdf"
 
           resources {
             requests = {
@@ -869,7 +869,7 @@ locals {
       [runners.kubernetes]
         namespace             = "${kubernetes_namespace_v1.forge.metadata[0].name}"
         service_account       = "${kubernetes_service_account_v1.gitlab_runner.metadata[0].name}"
-        image                 = "alpine:3.24"
+        image                 = "alpine:3.25"
         image_pull_secrets    = ["${kubernetes_secret_v1.registry_dockerconfig_gitlab.metadata[0].name}"]
         host_aliases          = [{ ip = "${var.node_ip}", hostnames = ["registry.vinnel.cloud", "gitlab.vinnel.cloud", "artifacts.vinnel.cloud", "mirror.vinnel.cloud"] }]
         privileged            = true
@@ -925,7 +925,7 @@ resource "kubernetes_deployment_v1" "gitlab_runner_privileged" {
 
         container {
           name  = "gitlab-runner"
-          image = "gitlab/gitlab-runner:v19.5.3@sha256:ffe21f021468d4aa1e56f05316d88597c23bf4818840e8edaa858131fabd7991"
+          image = "gitlab/gitlab-runner:v19.7.0@sha256:38e4920459df37a1ead36c8d02116c876e584134ce99bfe7dea2e50e7d81afdf"
 
           resources {
             requests = {

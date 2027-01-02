@@ -306,7 +306,7 @@ resource "kubernetes_deployment_v1" "gemma" {
         volume {
           name = "chat"
           empty_dir {
-            size_limit = "64Mi"
+            size_limit = "128Mi"
           }
         }
 

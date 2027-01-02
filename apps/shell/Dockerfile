@@ -1,7 +1,7 @@
 FROM mirror.vinnel.cloud/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-ARG KUBECTL_VERSION=v1.37.2
+ARG KUBECTL_VERSION=v1.38.0
 
 RUN apk add --no-cache ttyd bash curl ca-certificates \
     && curl -fsSL -o /usr/local/bin/kubectl \
