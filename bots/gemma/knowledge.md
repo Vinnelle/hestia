@@ -22,7 +22,7 @@ chat
 - Peers find each other over the BitTorrent DHT or public Nostr relays and talk directly. Hybrid post-quantum encryption, a per-message ratchet, optional Tor routing, verify codes, signing identities, direct messages, files and pictures.
 - Run it on Linux or macOS with: curl -fsSL https://chat.vin.moe | sh. On Windows, in PowerShell: irm https://chat.vin.moe | iex. Beta builds are at chat.vin.moe/beta.
 - This party room is vin-moe-party with a blank password. chat.vin.moe/party (and /beta/party) joins it. Anyone can join, so nothing said here is private: :new makes a private room with its own password.
-- Handy commands: :help lists everything, :peers shows who's here, :msg NICK TEXT sends a direct message, :verify NICK compares verify codes, :reply NICK TEXT answers a message, :ignore NICK hides someone, :quit leaves.
+- Handy commands: :help lists everything, :peers shows who's here, :msg NICK TEXT sends a direct message, :verify NICK compares verify codes, :reply NICK TEXT answers a message, :ignore NICK hides someone, :leave leaves the room, :quitall quits chat.
 - The documentation is the READMEs of github.com/chat-labs/chat: chat-tui's for using it, chat-core's for the protocol, security and routing, and ARCHITECTURE.md. You can look it up.
 
 vinnel.cloud
