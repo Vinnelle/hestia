@@ -136,11 +136,11 @@
     # Step 1: this script is for 64-bit Windows. $IsLinux and $IsMacOS only
     # exist in PowerShell 7, so in Windows PowerShell 5.1 they're empty.
     if ($IsLinux -or $IsMacOS) {
-        Say "this script is for Windows. On Linux and macOS, run: curl -fsSL $site | sh"
+        Say "this script requires Windows. On Linux and macOS, run: curl -fsSL $site | sh"
         return
     }
     if (-not [Environment]::Is64BitOperatingSystem) {
-        Say "release builds are for 64-bit Windows only. To build chat yourself, see $repo"
+        Say "64-bit Windows is required. Build from source: $repo"
         return
     }
 
@@ -160,7 +160,7 @@
             $releases = Invoke-RestMethod -UseBasicParsing "$api/releases?per_page=20"
             $tag = @(@($releases).tag_name -match '^v[0-9]')[0]
             if ("$tag" -notmatch '^v[0-9]') {
-                Say "couldn't find the newest release at $repo/releases"
+                Say "no release found at $repo/releases"
                 return
             }
             Say "downloading $tag"
@@ -415,7 +415,7 @@ namespace ChatRunner
             if ([ChatRunner.Minisign]::Verify([Convert]::FromBase64String($key), $sig, $sums)) { $signed = $true }
         }
         if (-not $signed) {
-            Say "the release signature didn't verify"
+            Say "release signature verification failed"
             return
         }
         # Step 4: find the program's line in SHA256SUMS, which is now known to
@@ -426,11 +426,11 @@ namespace ChatRunner
             if ($name -eq $asset) { $hash }
         }
         if (-not $sum) {
-            Say "SHA256SUMS has no line for $asset"
+            Say "SHA256SUMS has no entry for $asset"
             return
         }
         if ((Get-FileHash -Algorithm SHA256 (Join-Path $dir $asset)).Hash -ne $sum) {
-            Say "$asset doesn't match SHA256SUMS"
+            Say "$asset does not match SHA256SUMS"
             return
         }
 
@@ -439,7 +439,6 @@ namespace ChatRunner
         # folder, and the program with it.
         $exe = Join-Path $dir 'chat.exe'
         Move-Item (Join-Path $dir $asset) $exe
-        Say 'signature and checksum match. Starting chat, which is deleted again when it exits'
         if (-not $session) {
             & $exe @args
             return

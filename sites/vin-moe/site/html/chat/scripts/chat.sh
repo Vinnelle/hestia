@@ -99,7 +99,7 @@ die() {
 
 # Stop early, with a clear message, if a tool this script needs is missing.
 need() {
-    command -v "$1" >/dev/null 2>&1 || die "this needs $1, which isn't installed"
+    command -v "$1" >/dev/null 2>&1 || die "$1 is required but not installed"
 }
 
 # Download over HTTPS only. --proto '=https' refuses any redirect to plain
@@ -162,7 +162,7 @@ main() {
         Linux) os=linux ;;
         Darwin) os=macos ;;
         MINGW* | MSYS* | CYGWIN*) os=windows ;;
-        *) die "release builds are for Linux, macOS and Windows. To build chat yourself, see $repo" ;;
+        *) die "unsupported operating system. Build from source: $repo" ;;
     esac
     # Linux and Windows builds are for 64-bit x86. macOS has one for Apple
     # silicon, which uname calls arm64, and one for Intel Macs.
@@ -171,22 +171,22 @@ main() {
         windows-x86_64 | windows-amd64) asset=chat-windows-x86_64.exe bin=chat.exe ;;
         macos-arm64 | macos-aarch64) asset=chat-macos-aarch64 bin=chat ;;
         macos-x86_64) asset=chat-macos-x86_64 bin=chat ;;
-        *) die "release builds are for x86_64 Linux and Windows, and for Macs. To build chat yourself, see $repo" ;;
+        *) die "unsupported architecture. Build from source: $repo" ;;
     esac
     # Check for every tool this needs before downloading anything. The
     # openssl that comes with macOS is LibreSSL, which can't check the
     # signature, so on a Mac it's usually minisign, from Homebrew.
     need curl
     command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 ||
-        die "this needs sha256sum or shasum, and has neither"
+        die "sha256sum or shasum is required but not installed"
     if ! command -v minisign >/dev/null 2>&1 && ! openssl pkeyutl -help 2>&1 | grep -q rawin; then
-        [ "$os" = macos ] && die "checking the release signature needs minisign: brew install minisign"
-        die "checking the release signature needs minisign, or OpenSSL 3 or newer"
+        [ "$os" = macos ] && die "minisign is required but not installed: brew install minisign"
+        die "minisign or OpenSSL 3 is required but not installed"
     fi
     # chat draws a full-screen interface, so it needs a terminal. Under
     # "curl | sh", this script's input is the download rather than your
     # keyboard, so chat reads from the terminal itself, /dev/tty.
-    (exec </dev/tty) 2>/dev/null || die "chat needs a terminal to run in"
+    (exec </dev/tty) 2>/dev/null || die "a terminal is required"
 
     # Step 2: a new folder only you can read (mktemp -d makes it with mode
     # 700). $XDG_RUNTIME_DIR is used when it exists: it belongs to you alone
@@ -221,7 +221,7 @@ main() {
     fi
     case "$tag" in
         v[0-9]*) ;;
-        *) die "couldn't find the latest release at $repo/releases" ;;
+        *) die "no release found at $repo/releases" ;;
     esac
 
     # Show a progress bar while the program downloads, if there's a terminal
@@ -233,8 +233,8 @@ main() {
     say "downloading $tag"
     # $progress is left unquoted on purpose, so it splits into its two options.
     if ! get $progress -o "$dir/$asset" "$repo/releases/download/$tag/$asset"; then
-        [ "$channel" = beta ] && die "couldn't download $asset from $tag"
-        die "couldn't download $asset from $tag. If it has none yet, the beta might: curl -fsSL https://chat.vin.moe/beta | sh"
+        [ "$channel" = beta ] && die "download of $asset from $tag failed"
+        die "download of $asset from $tag failed. To run the beta: curl -fsSL https://chat.vin.moe/beta | sh"
     fi
     for file in SHA256SUMS SHA256SUMS.minisig; do
         get -o "$dir/$file" "$repo/releases/download/$tag/$file"
@@ -242,13 +242,13 @@ main() {
 
     # Step 3: the signature. Nothing downloaded has been run yet, so stopping
     # here is safe.
-    check_signature || die "the release signature didn't verify"
+    check_signature || die "release signature verification failed"
     # Step 4: find the program's line in SHA256SUMS, which is now known to be
     # genuine, and compare the hashes.
     sum=$(awk -v asset="$asset" '$2 == asset { print $1 }' "$dir/SHA256SUMS")
-    [ -n "$sum" ] || die "SHA256SUMS has no line for $asset"
+    [ -n "$sum" ] || die "SHA256SUMS has no entry for $asset"
     [ "$(sha256 "$dir/$asset")" = "$sum" ] ||
-        die "$asset doesn't match SHA256SUMS"
+        die "$asset does not match SHA256SUMS"
 
     # Step 5: name it chat, let only you run it, and start it with any options
     # given after "sh -s --". When chat exits, the trap above deletes the
@@ -265,7 +265,6 @@ main() {
         CHAT_PASSWORD=$password
         export CHAT_PASSWORD
     fi
-    say "signature and checksum match. Starting chat, which is deleted again when it exits"
     "$dir/$bin" "$@" </dev/tty
 }
 
