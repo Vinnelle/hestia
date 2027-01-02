@@ -1,3 +1,3 @@
 {
-  "ingress-nginx-controller": "artifacts.vinnel.cloud/vinnel-cloud/gaia/ingress-nginx/controller:v1.15.22@sha256:dca0408a94bc1832009736e024d1145f0ba0a612c142d543e3962c13dbbabc55"
+  "ingress-nginx-controller": "artifacts.vinnel.cloud/vinnel-cloud/gaia/ingress-nginx/controller:v1.15.22@sha256:162b8f0f72f5d7229cd93a8861ef6b755b6ced678de875d19ad639dcd9c7ec0e"
 }
