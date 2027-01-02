@@ -41,6 +41,7 @@ const (
 	iconMesh     = `<circle cx="12" cy="5" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><path d="M10.4 6.4L6.6 15.2"/><path d="M13.6 6.4l3.8 8.8"/><path d="M7 17h10"/>`
 	iconLayers   = `<path d="M12 3L3 7.5l9 4.5 9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/>`
 	iconCloud    = `<path d="M7 19a4 4 0 01-.4-8A5.5 5.5 0 0117.5 10a4 4 0 01.5 9z"/>`
+	iconServer   = `<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>`
 	iconLock     = `<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>`
 )
 
@@ -60,6 +61,7 @@ var Services = []Service{
 	{"cloud", "Nextcloud", "cloud.vinnel.cloud", "Storage", true, iconCloud, ""},
 	{"vaultwarden", "Vaultwarden", "vaultwarden.vinnel.cloud", "Storage", true, iconLock, ""},
 	{"shell", "Shell", "shell.vinnel.cloud", "Platform", true, iconTerminal, ""},
+	{"proxmox", "Proxmox", "pve.vinnel.cloud:8006", "Platform", true, iconServer, ""},
 }
 
 type Group struct {

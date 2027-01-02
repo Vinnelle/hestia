@@ -48,7 +48,8 @@ func TestRegistryIsConsistentWithCSP(t *testing.T) {
 		}
 		seen[s.Slug] = true
 
-		if !strings.HasSuffix(s.Host, ".vinnel.cloud") {
+		hostname, _, _ := strings.Cut(s.Host, ":")
+		if !strings.HasSuffix(hostname, ".vinnel.cloud") {
 			t.Errorf("%s: host %q is outside vinnel.cloud; the frame would be cross-site, "+
 				"so the app's cookies would not survive it", s.Slug, s.Host)
 		}
