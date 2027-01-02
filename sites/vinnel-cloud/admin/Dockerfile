@@ -1,4 +1,4 @@
-FROM mirror.vinnel.cloud/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS images
+FROM mirror.vinnel.cloud/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS images
 RUN apk add --no-cache imagemagick librsvg rsvg-convert libwebp-tools
 COPY shared/images/ .
 RUN rsvg-convert -w 64 -h 64 favicon.svg | magick png:- favicon.webp
@@ -32,7 +32,7 @@ COPY admin/internal/ ./internal/
 COPY --from=asset-build /app/ ./html/
 RUN CGO_ENABLED=0 go build -o /admin .
 
-FROM mirror.vinnel.cloud/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM mirror.vinnel.cloud/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 app
 COPY --from=build /admin /usr/local/bin/admin
 USER 10001
