@@ -2,7 +2,7 @@ resource "helm_release" "trivy_operator" {
   name       = "trivy-operator"
   repository = "https://aquasecurity.github.io/helm-charts"
   chart      = "trivy-operator"
-  version    = "0.38.1"
+  version    = "0.39.0"
   namespace  = var.namespace
 
   values = [
