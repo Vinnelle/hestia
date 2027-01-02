@@ -121,7 +121,7 @@ resource "kubernetes_stateful_set_v1" "tempo" {
 
         container {
           name  = "tempo"
-          image = "grafana/tempo:3.1.1"
+          image = "grafana/tempo:3.1.2"
           args  = ["-config.file=/conf/tempo.yaml"]
 
           port {

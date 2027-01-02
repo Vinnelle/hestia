@@ -1,3 +1,3 @@
 {
-  "grafana-sidecar": "artifacts.vinnel.cloud/vinnel-cloud/gaia/k8s-sidecar/k8s-sidecar@sha256:3b4d89c945f74fb3618dce519e5effb7c061572d93796652e0c7edd39485afc5"
+  "grafana-sidecar": "artifacts.vinnel.cloud/vinnel-cloud/gaia/k8s-sidecar/k8s-sidecar@sha256:043bdc255de4e9987a2b62f7699a8536657bdaac3d22f24ebccc4d980c743d80"
 }
