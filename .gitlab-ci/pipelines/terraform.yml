@@ -156,4 +156,4 @@ terraform_provider_mirror_sync:
     - unzip -q -j /tmp/rclone.zip "rclone-v${RCLONE_VERSION}-linux-amd64/rclone" -d /tmp/bin
     - chmod 0755 /tmp/bin/rclone
     - export RCLONE_S3_PROVIDER=Linode RCLONE_S3_NO_CHECK_BUCKET=true RCLONE_S3_ENDPOINT="${TF_PROVIDER_MIRROR_ENDPOINT}" RCLONE_S3_ACCESS_KEY_ID="${TF_PROVIDER_MIRROR_ACCESS_KEY}" RCLONE_S3_SECRET_ACCESS_KEY="${TF_PROVIDER_MIRROR_SECRET_KEY}"
-    - rclone copy /tmp/provider-mirror ":s3:${TF_PROVIDER_MIRROR_BUCKET}"
+    - env -u RCLONE_VERSION rclone copy /tmp/provider-mirror ":s3:${TF_PROVIDER_MIRROR_BUCKET}"

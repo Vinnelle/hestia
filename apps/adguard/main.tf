@@ -134,7 +134,7 @@ resource "kubernetes_stateful_set_v1" "adguard" {
 
         container {
           name  = "adguard"
-          image = "adguard/adguardhome:v0.107.80"
+          image = "adguard/adguardhome:v1.0.3"
 
           port {
             name           = "http"
