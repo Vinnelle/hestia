@@ -4,6 +4,6 @@ RUN git clone --quiet --depth 1 --branch 1.20 https://github.com/tianon/gosu /sr
 WORKDIR /src
 RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags='-s -w' -o /gosu .
 
-FROM mirror.vinnel.cloud/library/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+FROM mirror.vinnel.cloud/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
 RUN apk upgrade --no-cache
 COPY --from=gosu /gosu /usr/local/bin/gosu
