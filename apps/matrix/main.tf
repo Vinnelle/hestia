@@ -111,7 +111,7 @@ resource "kubernetes_stateful_set_v1" "matrix_postgres" {
 
         container {
           name  = "postgres"
-          image = "postgres:18-alpine"
+          image = "postgres:19-alpine"
 
           port {
             name           = "postgres"
