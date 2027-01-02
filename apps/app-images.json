@@ -1,6 +1,6 @@
 {
-  "automations": "artifacts.vinnel.cloud/vinnel-cloud/gaia/automations/automations@sha256:70786bee3bd82929715e55816d14876adf9eb5b170eed5dd0c89384e2495c5b1",
-  "vinnel-cloud-admin": "artifacts.vinnel.cloud/vinnel-cloud/gaia/vinnel-cloud/admin@sha256:9ae744f934c83f45f97e723fd7129676c05b9a5f55313a98f0a56dda2880d83c",
+  "automations": "artifacts.vinnel.cloud/vinnel-cloud/gaia/automations/automations@sha256:57b4d33a07e02f775b5995a22eca07f18002fbae720cf14ef46771669891c9e7",
+  "vinnel-cloud-admin": "artifacts.vinnel.cloud/vinnel-cloud/gaia/vinnel-cloud/admin@sha256:2bdeb175e1b2bdcc206aa0831b5ce1665b720c839d973090a53da17d71169ecf",
   "vinnel-cloud-shell": "artifacts.vinnel.cloud/vinnel-cloud/gaia/vinnel-cloud/shell@sha256:c329b94d98fb1fce37fd67b85bfa1ddf904b8ea7f9843b3d34e8b8f2f75a8828",
   "miniflux-postgres": "artifacts.vinnel.cloud/vinnel-cloud/gaia/miniflux/postgres@sha256:506ff77ba1ff432bc5273b83af62bfe31f8b501a6128bb6bd2973af109bc6304"
 }
