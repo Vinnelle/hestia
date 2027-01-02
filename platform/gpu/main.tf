@@ -1,24 +1,30 @@
-resource "kubernetes_runtime_class_v1" "nvidia" {
-  metadata {
-    name = "nvidia"
-  }
-  handler = "nvidia"
-}
-
-resource "helm_release" "nvidia_device_plugin" {
-  name       = "nvidia-device-plugin"
-  repository = "https://nvidia.github.io/k8s-device-plugin"
-  chart      = "nvidia-device-plugin"
-  version    = "0.20.2"
+resource "helm_release" "gpu_operator" {
+  name       = "gpu-operator"
+  repository = "https://helm.ngc.nvidia.com/nvidia"
+  chart      = "gpu-operator"
+  version    = "v26.7.3"
   namespace  = var.namespace
   wait       = false
 
   values = [
     yamlencode({
-      runtimeClassName = kubernetes_runtime_class_v1.nvidia.metadata[0].name
-      resources = {
-        requests = { memory = "48Mi" }
-        limits   = { memory = "128Mi" }
+      driver = { enabled = false }
+      toolkit = {
+        enabled    = true
+        installDir = "/var/lib/nvidia"
+      }
+      cdi = {
+        enabled          = true
+        nriPluginEnabled = true
+      }
+      hostPaths    = { driverInstallDir = "/usr/local" }
+      dcgmExporter = { enabled = false }
+      gfd          = { enabled = false }
+      devicePlugin = {
+        resources = {
+          requests = { memory = "48Mi" }
+          limits   = { memory = "128Mi" }
+        }
       }
     })
   ]
@@ -45,8 +51,10 @@ resource "helm_release" "dcgm_exporter" {
 
   values = [
     yamlencode({
-      runtimeClassName = kubernetes_runtime_class_v1.nvidia.metadata[0].name
-      serviceMonitor   = { enabled = false }
+      podAnnotations = {
+        "nvidia.cdi.k8s.io/container.exporter" = "management.nvidia.com/gpu=all"
+      }
+      serviceMonitor = { enabled = false }
       config = {
         metrics = [{
           name       = "default"

@@ -87,8 +87,6 @@ module "llm" {
   source = "./apps/llm"
 
   depends_on = [module.platform_storage]
-
-  runtime_class_name = module.platform_gpu.runtime_class_name
 }
 
 # Mail

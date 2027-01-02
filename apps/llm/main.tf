@@ -74,7 +74,6 @@ resource "kubernetes_deployment_v1" "llm" {
       }
 
       spec {
-        runtime_class_name              = var.runtime_class_name
         enable_service_links            = false
         automount_service_account_token = false
 

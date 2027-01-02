@@ -1,4 +1,4 @@
 variable "namespace" {
-  description = "Privileged namespace the device plugin's DaemonSet runs in; it mounts the kubelet's device-plugin socket directory from the host"
+  description = "Privileged namespace the GPU Operator and dcgm-exporter run in; the operator's DaemonSets mount host directories, and its NRI plugin gives dcgm-exporter the GPU only in its own namespace"
   type        = string
 }
