@@ -77,7 +77,7 @@ resource "kubernetes_deployment_v1" "netbird_management" {
 
         container {
           name  = "management"
-          image = "netbirdio/management:0.82.0"
+          image = "netbirdio/management:0.85.2"
           args = [
             "--port", "80",
             "--log-file", "console",
